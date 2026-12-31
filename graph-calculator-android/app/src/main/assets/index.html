@@ -1,0 +1,171 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Pocket Graphing Calculator</title>
+<meta name="claude:search" content="A mobile graphing calculator with numeric and symbolic (CAS) modes, function, polar, parametric and 3D graphs, spreadsheet, geometry, statistics, solvers and Python. Styled like a handheld calculator.">
+<script src="https://cdn.jsdelivr.net/npm/mathjs@13.2.0/lib/browser/math.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/nerdamer@1.1.13/all.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/skulpt@1.2.0/dist/skulpt-stdlib.js"></script>
+<style>
+:root{--body:#26364a;--key:#3b4f69;--lcd:#d5e2d2;--ink:#14231c;--amber:#f0b445;color-scheme:light;box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+*{box-sizing:inherit}body{margin:0;background:var(--body);color:#fff;font:15px system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:8px}
+nav,.row{display:flex;gap:6px;flex-wrap:wrap;margin:6px 0}nav button{flex:1}
+button,input,select,textarea{font:inherit;border:0;border-radius:7px;padding:9px 10px}
+button{background:var(--key);color:#fff}button.on{background:var(--amber);color:var(--ink)}
+input,select,textarea{background:var(--lcd);color:var(--ink);min-width:0}
+input,textarea{width:100%;font-family:ui-monospace,monospace}
+.lcd{background:var(--lcd);color:var(--ink);border-radius:10px;padding:10px;min-height:130px;max-height:36vh;overflow:auto;font-family:ui-monospace,monospace;word-break:break-word}
+.lcd div{margin-bottom:6px}.r{text-align:right;font-weight:700}
+.pad{display:grid;grid-template-columns:repeat(5,1fr);gap:5px}
+canvas{width:100%;aspect-ratio:1;background:var(--lcd);border-radius:10px;touch-action:none}
+table{width:100%;background:var(--lcd);color:var(--ink);text-align:right;border-radius:8px;padding:6px}
+section{display:none}section.on{display:block}
+#led{display:none;color:#ff6b6b;animation:b 1s steps(2) infinite}@keyframes b{50%{opacity:0}}
+@media(prefers-reduced-motion:reduce){#led{animation:none}}
+</style></head><body><main>
+<div class="row" style="justify-content:space-between;align-items:center"><b>Graphing calculator</b><span id="led">● Exam mode</span><button id="exam">Start exam</button></div>
+<nav id="nav"></nav>
+<section id="Calc">
+ <div class="row"><select id="mode"><option>Home</option><option>CAS</option></select><select id="entry"><option>Algebraic</option><option>Textbook</option><option>RPN</option></select><button id="abc">ABC keyboard</button></div>
+ <div class="lcd" id="out"></div><div id="pre" class="lcd" style="min-height:0;margin-top:5px;display:none"></div>
+ <div class="row"><input id="in" inputmode="none" aria-label="Expression"></div>
+ <div class="row"><select id="tool" style="width:100%"></select></div><div class="pad" id="pad"></div>
+</section>
+<section id="Graph">
+ <div class="row"><select id="type"><option value="f">Function y=</option><option value="i">Implicit / inequality</option><option value="p">Parametric x(t), y(t)</option><option value="r">Polar r(t)</option><option value="s">Sequence u(n), p=previous</option><option value="z">3D z=</option></select></div>
+ <input id="fx" value="sin(x)*x/2" aria-label="Graph expression">
+ <div class="row"><button id="plot">Plot</button><button id="zi">Zoom in</button><button id="zo">Zoom out</button><button id="tb">Table</button></div>
+ <canvas id="cv" width="600" height="600"></canvas><div id="tab"></div>
+</section>
+<section id="Stats">
+ <p>X values</p><input id="xs" value="1,2,3,4,5"><p>Y values (leave empty for one variable)</p><input id="ys" value="2,4,5,4,6">
+ <div class="row"><button id="st">Calculate</button></div><div class="lcd" id="so"></div>
+</section>
+<section id="Solve">
+ <div class="row"><select id="sk"><option value="lin">Linear system (one equation per line)</option><option value="tri">Triangle</option><option value="tvm">Loan payment</option></select></div>
+ <textarea id="si" rows="4"></textarea><div class="row"><button id="sg">Solve</button></div><div class="lcd" id="sr"></div>
+</section>
+<section id="Apps"><div class="pad" id="grid" style="grid-template-columns:repeat(3,1fr)"></div><p id="lock"></p></section>
+<section id="Sheet"><div style="overflow:auto"><table id="sh"></table></div><p>Formulas: =A1*2, =SUM(A1:A5), =MEAN(B1:B4)</p></section>
+<section id="Geo"><div class="row"><select id="gm"><option>Point</option><option>Segment</option><option>Circle</option><option>Move</option></select><button id="gc">Clear</button></div><canvas id="gv" width="600" height="600"></canvas><div class="lcd" id="gi" style="min-height:0"></div></section>
+<section id="Explore"><input id="ef" value="x^2" aria-label="Base function"><p id="el"></p><input type="range" id="ea" min="-4" max="4" step=".5" value="1"><input type="range" id="eh" min="-8" max="8" step=".5" value="0"><input type="range" id="ek" min="-8" max="8" step=".5" value="0"><canvas id="ev" width="600" height="600"></canvas></section>
+<section id="Infer"><div class="row"><select id="it"><option value="z">Z test, mean</option><option value="t">T test, mean</option><option value="p">Z test, proportion</option></select></div><p id="ih"></p><input id="iv" value="52, 50, 8, 40"><div class="row"><button id="ig">Test (two-sided)</button></div><div class="lcd" id="io"></div></section>
+<section id="Stream"><div class="row"><button id="ds">Phone motion</button><button id="dm">Simulated data</button><button id="dx">Stop</button></div><canvas id="dv" width="600" height="600"></canvas><p id="di"></p></section>
+<section id="ODE"><div class="row"><select id="oo"><option value="1">y' = f(x,y)</option><option value="2">y'' = f(x,y,v), v = y'</option></select></div><input id="of" value="x - y" aria-label="Right side"><p>Start: x0, y0, v0, end x</p><input id="oi" value="0, 1, 0, 8"><div class="row"><button id="og">Solve numerically</button></div><canvas id="ov" width="600" height="600"></canvas><div class="lcd" id="or"></div></section>
+<section id="Eq"><p>Equation in x (symbolic)</p><input id="qe" value="x^2-5x+6=0"><div class="row"><button id="qg">Solve</button></div><div class="lcd" id="qr"></div></section>
+<section id="Py"><textarea id="pc" rows="10">for n in range(1, 6):
+    print(n, n * n)</textarea><div class="row"><button id="pr">Run Python</button></div><div class="lcd" id="po" style="white-space:pre-wrap"></div></section>
+<section id="Cat"><input id="cq" placeholder="Search commands"><p id="cn"></p><div class="row" id="cl"></div></section>
+</main><script>
+const $=id=>document.getElementById(id);let exam=false,stack=[],scope={},span=10,rot=.7;
+const fmt=v=>typeof v=='function'?'defined':math.format(v,{precision:12});
+const isp=n=>{if(n<2||n%1)return false;for(let i=2;i*i<=n;i++)if(n%i==0)return false;return true};
+math.import({isprime:isp,nextprime:n=>{n=Math.floor(n)+1;while(!isp(n))n++;return n}});
+const log=(q,a)=>{const d=document.createElement('div');d.textContent=q;const r=document.createElement('div');r.className='r';r.textContent=a;$('out').append(d,r);$('out').scrollTop=1e9};
+['Calc','Graph','Stats','Solve'].forEach(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{document.querySelectorAll('section').forEach(s=>s.classList.toggle('on',s.id==n));[...$('nav').children].forEach(c=>c.classList.toggle('on',c==b));if(n=='Graph')draw()};$('nav').append(b)});
+const ins=t=>{const i=$('in');i.setRangeText(t,i.selectionStart,i.selectionEnd,'end');preview()};
+function run(){const q=$('in').value.trim(),rpn=$('entry').value=='RPN';
+ try{
+  if(rpn){if(q){stack.push(math.evaluate(q,exam?{}:scope));$('in').value=''}else if(stack.length)stack.push(stack.at(-1));return showStack()}
+  if(!q)return;
+  if($('mode').value=='CAS'){let e=q.replace(/\bint\(/g,'integrate(').replace(/\bifactor\(/g,'pfactor(');log(q,nerdamer(e).toString())}
+  else log(q,fmt(math.evaluate(q,exam?{}:scope)));
+  $('in').value='';preview()
+ }catch(e){log(q,'Cannot evaluate: '+e.message)}}
+function showStack(){$('out').textContent='';stack.forEach((v,i)=>log(stack.length-i+':',fmt(v)))}
+function op(k){if($('in').value)run();const two={'+':'add','-':'subtract','*':'multiply','/':'divide','^':'pow'}[k],n=two?2:1;if(stack.length<n)return;const a=stack.splice(-n);try{stack.push(math[two||k](...a))}catch(e){stack.push(...a)}showStack()}
+'7 8 9 / ⌫ 4 5 6 * ( 1 2 3 - ) 0 . , + ^ x y = sqrt Enter'.split(' ').forEach(k=>{const b=document.createElement('button');b.textContent=k;if(k=='Enter')b.className='on';b.onclick=()=>{const i=$('in');if(k=='Enter')run();else if(k=='⌫'){const s=i.selectionStart,e=i.selectionEnd;i.setRangeText('',s==e?Math.max(0,s-1):s,e,'end');preview()}else if($('entry').value=='RPN'&&['+','-','*','/','^','sqrt'].includes(k)&&!(k=='-'&&!i.value&&!stack.length))op(k);else ins(k=='sqrt'?'sqrt(':k)};$('pad').append(b)});
+function tools(){const c=$('mode').value=='CAS';const l=c?['factor(x^2-1)','expand((x+1)^3)','simplify((x^2-1)/(x-1))','solve(x^2-4=0,x)','diff(x^3,x)','int(x^2,x)','defint(x^2,0,1,x)','limit(sin(x)/x,x,0)','partfrac(1/(x^2-1),x)','ifactor(360)','gcd(48,18)','lcm(4,6)','laplace(t^2,t,s)','ilt(1/s^2,s,t)']:['sin(pi/2)','asin(1)','sinh(1)','det([[1,2],[3,4]])','inv([[1,2],[3,4]])','eigs([[2,1],[1,2]]).values','dot([1,2],[3,4])','cross([1,0,0],[0,1,0])','combinations(5,2)','permutations(5,2)','isprime(97)','nextprime(100)','mean(1,2,3)','std(1,2,3)','median(1,3,2)','fft([1,0,0,0])','bin(10)','hex(255)','bitAnd(12,10)','abs(3+4i)','arg(1+i)','a=5'];
+ $('tool').replaceChildren(new Option('Toolbox: pick a command',''),...l.map(x=>new Option(x)))}
+$('tool').onchange=e=>{ins(e.target.value);e.target.value=''};
+function ml(n){const t=n.type,a=n.args;if(t=='ParenthesisNode')return `<mrow><mo>(</mo>${ml(n.content)}<mo>)</mo></mrow>`;if(t=='OperatorNode'&&a.length==2){const s=x=>ml(x.type=='ParenthesisNode'?x.content:x);if(n.op=='/')return `<mfrac>${s(a[0])}${s(a[1])}</mfrac>`;if(n.op=='^')return `<msup><mrow>${ml(a[0])}</mrow>${s(a[1])}</msup>`;return `<mrow>${ml(a[0])}<mo>${n.op=='*'?'·':n.op.replace('<','&lt;')}</mo>${ml(a[1])}</mrow>`}if(t=='FunctionNode'&&n.fn.name=='sqrt')return `<msqrt>${ml(a[0])}</msqrt>`;return `<mtext>${n.toString().replace(/&/g,'&amp;').replace(/</g,'&lt;')}</mtext>`}
+function preview(){const p=$('pre');p.style.display='none';if($('entry').value!='Textbook'||!$('in').value)return;try{p.innerHTML=`<math display="block">${ml(math.parse($('in').value))}</math>`;p.style.display='block'}catch(e){}}
+$('in').oninput=preview;$('in').onkeydown=e=>{if(e.key=='Enter')run()};
+$('abc').onclick=()=>{const i=$('in');i.inputMode=i.inputMode=='none'?'text':'none';i.blur();i.focus()};
+$('mode').onchange=()=>{if($('mode').value=='CAS'&&$('entry').value=='RPN')$('entry').value='Algebraic';tools()};
+$('entry').onchange=()=>{if($('entry').value=='RPN'){$('mode').value='Home';tools();showStack()}else $('out').textContent='';preview()};
+$('exam').onclick=()=>{exam=!exam;scope={};stack=[];$('out').textContent='';$('in').value='';preview();$('led').style.display=exam?'inline':'none';$('exam').textContent=exam?'End exam':'Start exam';$('mode').value='Home';$('mode').disabled=exam;tools()};
+const cv=$('cv'),g=cv.getContext('2d'),W=600,X=x=>(x/span+1)*W/2,Y=y=>(1-y/span)*W/2;
+function line(pts){g.beginPath();let on=false;for(const[x,y]of pts){if(!isFinite(y)||!isFinite(x)||Math.abs(y)>span*5){on=false;continue}on?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y));on=true}g.stroke()}
+const num=(c,s)=>{try{const v=c.evaluate(s);return typeof v=='number'?v:NaN}catch(e){return NaN}};
+function draw(){const t=$('type').value,src=$('fx').value;g.clearRect(0,0,W,W);$('tab').textContent='';g.lineWidth=1;g.strokeStyle='#8a9c8c';g.fillStyle='#14231c';g.font='20px monospace';
+ if(t!='z'){line([[-span,0],[span,0]]);g.beginPath();g.moveTo(300,0);g.lineTo(300,W);g.stroke();g.fillText(+span.toPrecision(3),550,325)}
+ g.lineWidth=3;g.strokeStyle='#1d5fa8';
+ try{const seq=(a,b,n)=>Array.from({length:n+1},(_,i)=>a+(b-a)*i/n);
+ if(t=='f'){const c=math.compile(src);line(seq(-span,span,600).map(x=>[x,num(c,{x})]))}
+ if(t=='p'){const[a,b]=math.parse('['+src+']').items.map(n=>n.compile());line(seq(0,2*Math.PI,800).map(t=>[num(a,{t}),num(b,{t})]))}
+ if(t=='r'){const c=math.compile(src);line(seq(0,12*Math.PI,3000).map(t=>{const r=num(c,{t,theta:t});return[r*Math.cos(t),r*Math.sin(t)]}))}
+ if(t=='s'){const c=math.compile(src);let p=1;for(let n=1;n<=Math.min(span,200);n++){p=num(c,{n,p});g.fillRect(X(n)-4,Y(p)-4,8,8)}}
+ if(t=='i'){const m=src.match(/(.*?)(<=|>=|<|>|=)(.*)/);if(!m)throw Error('Use =, <, >, <= or >=');const c=math.compile(`(${m[1]})-(${m[3]})`),f=(i,j)=>num(c,{x:(i/150-1)*span,y:(1-j/150)*span});
+  for(let i=0;i<300;i+=2)for(let j=0;j<300;j+=2){const v=f(i,j);if(m[2]!='='&&(m[2][0]=='<'?v<0:v>0)){g.fillStyle='#1d5fa855';g.fillRect(i*2,j*2,4,4)}if(v*f(i+2,j)<=0||v*f(i,j+2)<=0){g.fillStyle='#1d5fa8';g.fillRect(i*2,j*2,4,4)}}}
+ if(t=='z'){const c=math.compile(src);g.lineWidth=1;const P=(x,y)=>{const z=num(c,{x,y}),u=x*Math.cos(rot)-y*Math.sin(rot),v=x*Math.sin(rot)+y*Math.cos(rot);return[u*.7,v*.35+z*.7]};
+  for(const a of seq(-span,span,24)){line(seq(-span,span,60).map(b=>P(a,b)));line(seq(-span,span,60).map(b=>P(b,a)))}g.fillText('Drag to rotate',10,25)}
+ }catch(e){g.fillStyle='#a12';g.fillText('Check the expression: '+e.message.slice(0,30),10,30)}}
+let px=null;cv.onpointerdown=e=>px=e.clientX;cv.onpointerup=()=>px=null;cv.onpointermove=e=>{if(px!=null&&$('type').value=='z'){rot+=(e.clientX-px)/100;px=e.clientX;draw()}};
+$('type').onchange=()=>{$('fx').value={f:'sin(x)*x/2',i:'x^2+y^2<=25',p:'5cos(t), 3sin(2t)',r:'6sin(3t)',s:'p*1.3',z:'3sin(x/2)*cos(y/2)'}[$('type').value];draw()};
+$('plot').onclick=draw;$('zi').onclick=()=>{span/=1.5;draw()};$('zo').onclick=()=>{span*=1.5;draw()};
+$('tb').onclick=()=>{if($('type').value!='f'){$('tab').textContent='Tables work with Function graphs.';return}try{const c=math.compile($('fx').value);$('tab').innerHTML='<table><tr><th>x</th><th>y</th></tr>'+Array.from({length:11},(_,i)=>`<tr><td>${i-5}</td><td>${+num(c,{x:i-5}).toPrecision(8)}</td></tr>`).join('')+'</table>'}catch(e){$('tab').textContent='Check the expression.'}};
+const list=s=>s.split(',').filter(v=>v.trim()).map(Number),sum=a=>a.reduce((s,v)=>s+v,0),say=(id,a)=>$(id).replaceChildren(...a.map(t=>Object.assign(document.createElement('div'),{textContent:t})));
+$('st').onclick=()=>{const x=list($('xs').value),y=list($('ys').value),n=x.length;if(n<2||x.concat(y).some(isNaN)||(y.length&&y.length!=n))return say('so',['Enter at least 2 numbers; X and Y need equal counts.']);
+ const mx=sum(x)/n,o=[`n = ${n}`,`mean = ${fmt(mx)}`,`median = ${fmt(math.median(x))}`,`sample std dev = ${fmt(math.std(x))}`,`min ${Math.min(...x)}, max ${Math.max(...x)}`];
+ if(y.length){const my=sum(y)/n,sxy=sum(x.map((v,i)=>(v-mx)*(y[i]-my))),sxx=sum(x.map(v=>(v-mx)**2)),syy=sum(y.map(v=>(v-my)**2)),m=sxy/sxx;o.push(`y = ${fmt(m)}x + ${fmt(my-m*mx)}`,`r = ${fmt(sxy/Math.sqrt(sxx*syy))}`)}say('so',o)};
+const hints={lin:'2x+y=5\nx-y=1',tri:'SSS\n3,4,5',tvm:'10000, 8, 36'};
+const help={lin:'One equation per line.',tri:'Line 1: SSS, SAS or ASA. Line 2: values in that order, angles in degrees.',tvm:'Loan amount, yearly interest %, number of months.'};
+$('sk').onchange=()=>{$('si').value=hints[$('sk').value];say('sr',[help[$('sk').value]])};
+$('sg').onclick=()=>{const k=$('sk').value,l=$('si').value.trim().split('\n');try{
+ if(k=='lin')say('sr',[String(nerdamer.solveEquations(l)).replace(/,(?=[a-z])/g,';  ')]);
+ if(k=='tvm'){const[p,i,n]=list(l[0]),r=i/1200,m=r?p*r/(1-(1+r)**-n):p/n;say('sr',[`Monthly payment: ${m.toFixed(2)}`,`Total interest: ${(m*n-p).toFixed(2)}`])}
+ if(k=='tri'){const t=l[0].trim().toUpperCase(),[p,q,r]=list(l[1]),R=Math.PI/180,cos=(a,b,c)=>Math.acos((b*b+c*c-a*a)/2/b/c);let a,b,c;
+  if(t=='SSS')[a,b,c]=[p,q,r];else if(t=='SAS'){a=p;b=r;c=Math.sqrt(a*a+b*b-2*a*b*Math.cos(q*R))}else if(t=='ASA'){c=q;const C=(180-p-r)*R;a=c*Math.sin(p*R)/Math.sin(C);b=c*Math.sin(r*R)/Math.sin(C)}else throw 0;
+  const A=cos(a,b,c)/R,B=cos(b,a,c)/R;if(!(a>0&&b>0&&c>0&&A>0&&B>0))throw 0;const s=(a+b+c)/2;
+  say('sr',[`Sides: ${fmt(a)}, ${fmt(b)}, ${fmt(c)}`,`Angles: ${A.toFixed(3)}°, ${B.toFixed(3)}°, ${(180-A-B).toFixed(3)}°`,`Area: ${fmt(Math.sqrt(s*(s-a)*(s-b)*(s-c)))}`])}
+}catch(e){say('sr',['No solution. '+help[k]])}};
+tools();$('sk').onchange();$('nav').firstChild.click();
+
+function show(id){document.querySelectorAll('section').forEach(e=>e.classList.toggle('on',e.id==id));[...$('nav').children].forEach(c=>c.classList.toggle('on',c.textContent==id))}
+const ab=document.createElement('button');ab.textContent='Apps';ab.onclick=()=>show('Apps');$('nav').append(ab);
+const go=n=>[...$('nav').children].find(b=>b.textContent==n).click();
+const graph=v=>()=>{go('Graph');$('type').value=v;$('type').onchange()};
+const solver=v=>()=>{go('Solve');$('sk').value=v;$('sk').onchange()};
+const open=id=>()=>show(id),st=()=>go('Stats');
+[['Function',graph('f')],['Advanced graphing',graph('i')],['Graph 3D',graph('z')],['Parametric',graph('p')],['Polar',graph('r')],['Sequence',graph('s')],['Spreadsheet',open('Sheet'),1],['Statistics 1Var',st],['Statistics 2Var',st],['Inference',open('Infer')],['DataStreamer',open('Stream'),1],['Solve',open('Eq'),1],['Linear solver',solver('lin')],['Triangle solver',solver('tri')],['Finance',solver('tvm')],['Geometry',open('Geo')],['Explorer',open('Explore')],['Python',open('Py'),1],['Differential equations',open('ODE'),1],['Command catalog',open('Cat'),1]].forEach(([n,f,locked])=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{if(exam&&locked){$('lock').textContent=n+' is locked in exam mode.';return}$('lock').textContent='';f();if(n=='Explorer')explore();if(n=='Geometry')geo()};$('grid').append(b)});
+function plot(c,sets,r=10){const x=c.getContext('2d'),P=(a,b)=>[(a/r+1)*300,(1-b/r)*300];x.clearRect(0,0,600,600);x.strokeStyle='#8a9c8c';x.lineWidth=1;x.beginPath();x.moveTo(0,300);x.lineTo(600,300);x.moveTo(300,0);x.lineTo(300,600);x.stroke();x.lineWidth=3;sets.forEach((s,i)=>{x.strokeStyle=['#1d5fa8','#a8431d','#2c7a3f'][i];x.beginPath();let on=false;for(const[a,b]of s){if(!isFinite(b)||Math.abs(b)>r*5){on=false;continue}x[on?'lineTo':'moveTo'](...P(a,b));on=true}x.stroke()})}
+const cells={},id=(c,r)=>'ABCDEF'[c]+r;
+function val(k,seen=new Set){const t=(cells[k]||'').trim();if(t[0]!='=')return t===''?0:isNaN(t)?t:+t;if(seen.has(k))throw 0;const s=new Set(seen).add(k);
+ const e=t.slice(1).toUpperCase().replace(/([A-F])(\d+):([A-F])(\d+)/g,(m,a,b,c,d)=>{const l=[];for(let i='ABCDEF'.indexOf(a);i<='ABCDEF'.indexOf(c);i++)for(let j=+b;j<=+d;j++)l.push(val(id(i,j),s));return '['+l+']'}).replace(/\b[A-F]\d+\b/g,m=>'('+val(m,s)+')');
+ return math.evaluate(e,{SUM:a=>math.sum(a),MEAN:a=>math.mean(a),AVERAGE:a=>math.mean(a),MIN:a=>math.min(a),MAX:a=>math.max(a)})}
+function sheet(){document.querySelectorAll('#sh input').forEach(i=>{if(i==document.activeElement)return;try{i.value=cells[i.dataset.k]?fmt(val(i.dataset.k)).replace(/^"|"$/g,''):''}catch(e){i.value='#ERR'}})}
+for(let r=0;r<=15;r++){const tr=$('sh').insertRow();for(let c=-1;c<6;c++){const td=tr.insertCell();if(!r)td.textContent=c<0?'':'ABCDEF'[c];else if(c<0)td.textContent=r;else{const i=document.createElement('input');i.dataset.k=id(c,r);i.style.width='72px';i.onfocus=()=>i.value=cells[i.dataset.k]||'';i.oninput=()=>cells[i.dataset.k]=i.value;i.onblur=()=>setTimeout(sheet);td.append(i)}}}
+let pts=[],shapes=[],sel=null,drag=null;
+function geo(){const x=$('gv').getContext('2d'),d=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y),info=[];x.clearRect(0,0,600,600);x.lineWidth=3;x.strokeStyle='#1d5fa8';x.fillStyle='#14231c';x.font='22px monospace';
+ shapes.forEach(([t,a,b])=>{const r=d(a,b);x.beginPath();if(t=='Circle')x.arc(a.x,a.y,r,0,7);else{x.moveTo(a.x,a.y);x.lineTo(b.x,b.y)}x.stroke();info.push((t=='Circle'?'Radius ':'Length ')+pts.map((p,i)=>p==a||p==b?String.fromCharCode(65+i):'').join('')+': '+(r/30).toFixed(2))});
+ pts.forEach((p,i)=>{x.fillRect(p.x-6,p.y-6,12,12);x.fillText(String.fromCharCode(65+i),p.x+9,p.y-9)});$('gi').textContent=info.join(' | ')||'Tap to place points.'}
+const at=e=>{const b=$('gv').getBoundingClientRect();return{x:(e.clientX-b.left)*600/b.width,y:(e.clientY-b.top)*600/b.height}};
+$('gv').onpointerdown=e=>{const q=at(e),m=$('gm').value;let p=pts.find(p=>Math.hypot(p.x-q.x,p.y-q.y)<28);if(m=='Move'){drag=p;return}if(!p)pts.push(p=q);if(m!='Point'){if(sel&&sel!=p){shapes.push([m,sel,p]);sel=null}else sel=p}geo()};
+$('gv').onpointermove=e=>{if(drag){Object.assign(drag,at(e));geo()}};$('gv').onpointerup=()=>drag=null;$('gc').onclick=()=>{pts=[];shapes=[];sel=null;geo()};
+function explore(){const a=+$('ea').value,h=+$('eh').value,k=+$('ek').value;$('el').textContent=`y = ${a} f(x - ${h}) + ${k}`;try{const c=math.compile($('ef').value),s=f=>Array.from({length:401},(_,i)=>{const x=i/20-10;return[x,f(x)]});plot($('ev'),[s(x=>num(c,{x})),s(x=>a*num(c,{x:x-h})+k)])}catch(e){$('el').textContent='Check the base function.'}}
+['ef','ea','eh','ek'].forEach(i=>$(i).oninput=explore);
+const ih={z:'Sample mean, null mean, population std dev, n',t:'Sample mean, null mean, sample std dev, n',p:'Successes, n, null proportion'};
+$('it').onchange=()=>{$('ih').textContent=ih[$('it').value];$('iv').value=$('it').value=='p'?'60, 100, 0.5':'52, 50, 8, 40'};$('ih').textContent=ih.z;
+$('ig').onclick=()=>{const t=$('it').value,[a,b,c,n]=list($('iv').value);const z=t=='p'?(a/b-c)/Math.sqrt(c*(1-c)/b):(a-b)/(c/Math.sqrt(n));if(!isFinite(z))return say('io',['Check the values.']);let pv=1-math.erf(Math.abs(z)/Math.SQRT2);
+ if(t=='t'){const v=n-1,end=Math.atan(Math.abs(z)/Math.sqrt(v)),m=2000;let s=0;for(let i=0;i<m;i++)s+=Math.cos((i+.5)*end/m)**(v-1);const lg=q=>math.lgamma(q);pv=1-2*Math.exp(lg((v+1)/2)-lg(v/2))/Math.sqrt(Math.PI)*s*end/m}
+ say('io',[`${t=='t'?'t':'z'} = ${z.toFixed(4)}`,`p-value = ${pv.toPrecision(4)}`,pv<.05?'Reject the null at 0.05.':'Do not reject the null at 0.05.'])};
+let data=[],timer=null;
+const push=v=>{data.push(v);if(data.length>200)data.shift();plot($('dv'),[data.map((y,i)=>[i/10-10,y])],15);$('di').textContent=`Latest ${v.toFixed(2)} from ${data.length} samples`};
+const motion=e=>{const a=e.accelerationIncludingGravity;if(a&&a.x!=null)push(Math.hypot(a.x,a.y,a.z))};
+const stop=()=>{clearInterval(timer);removeEventListener('devicemotion',motion)};$('dx').onclick=stop;
+$('dm').onclick=()=>{stop();data=[];let t=0;timer=setInterval(()=>push(5*Math.sin(t+=.2)+Math.random()),100)};
+$('ds').onclick=async()=>{stop();data=[];$('di').textContent='Waiting for the sensor. If nothing appears, this phone or browser blocks it.';try{if(window.DeviceMotionEvent?.requestPermission)await DeviceMotionEvent.requestPermission();addEventListener('devicemotion',motion)}catch(e){$('di').textContent='Motion access was not allowed.'}};
+$('og').onclick=()=>{try{const f=math.compile($('of').value),two=$('oo').value=='2';let[x,y,v,end]=list($('oi').value);const h=(end-x)/400,out=[[x,y]],F=(x,y,v)=>two?[v,num(f,{x,y,v})]:[num(f,{x,y}),0];
+ for(let i=0;i<400;i++){const a=F(x,y,v),b=F(x+h/2,y+h/2*a[0],v+h/2*a[1]),c=F(x+h/2,y+h/2*b[0],v+h/2*b[1]),d=F(x+h,y+h*c[0],v+h*c[1]);y+=h/6*(a[0]+2*b[0]+2*c[0]+d[0]);v+=h/6*(a[1]+2*b[1]+2*c[1]+d[1]);x+=h;out.push([x,y])}
+ plot($('ov'),[out]);say('or',[`y(${fmt(end)}) ≈ ${y.toPrecision(8)}`])}catch(e){say('or',['Check the equation and start values.'])}};
+$('qg').onclick=()=>{try{say('qr',['x = '+nerdamer.solve($('qe').value,'x').toString()])}catch(e){say('qr',['Cannot solve: '+e.message])}};
+$('pr').onclick=()=>{if(!window.Sk)return say('po',['Python did not load. Check your connection.']);let o='';Sk.configure({output:t=>{o+=t;$('po').textContent=o},read:f=>{if(!Sk.builtinFiles?.files[f])throw Error('Module not found: '+f);return Sk.builtinFiles.files[f]},__future__:Sk.python3,execLimit:5000});$('po').textContent='';
+ Sk.misceval.asyncToPromise(()=>Sk.importMainWithBody('<stdin>',false,$('pc').value,true)).catch(e=>$('po').textContent=o+String(e))};
+const cas='factor expand simplify solve diff integrate defint limit partfrac pfactor gcd lcm laplace ilt sum product roots coeffs'.split(' ');
+const names=[...new Set([...Object.keys(math).filter(k=>typeof math[k]=='function'&&/^[a-z]/.test(k)&&!/^(import|create|typed|factory|on|off|once|emit)/.test(k)),...cas])].sort();
+function cat(){const q=$('cq').value.toLowerCase(),l=names.filter(n=>n.toLowerCase().includes(q));$('cn').textContent=`${l.length} commands. Tap one to use it.`;$('cl').replaceChildren(...l.map(n=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{go('Calc');$('mode').value=cas.includes(n)?'CAS':'Home';$('entry').value='Algebraic';tools();ins(n+'(')};return b}))}
+$('cq').oninput=cat;cat();
+$('exam').addEventListener('click',()=>{stop();Object.keys(cells).forEach(k=>delete cells[k]);sheet();$('po').textContent='';go('Calc')});
+</script><script src="extra.js"></script></body></html>
